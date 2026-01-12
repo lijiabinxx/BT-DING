@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherLink | 蓝牙信号集成中心</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text: #f8fafc;
+            --text-dim: #94a3b8;
+            --accent: #10b981;
+            --error: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+        }
+
+        body {
+            background: var(--bg);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.1) 0px, transparent 50%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #818cf8, #34d399);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-dim);
+            font-size: 1.1rem;
+        }
+
+        .status-bar {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1rem 2rem;
+            border-radius: 100px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        .status-chip {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--error);
+            box-shadow: 0 0 10px var(--error);
+        }
+
+        .dot.connected {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent);
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 14px 0 rgba(99, 102, 241, 0.39);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: var(--text);
+        }
+
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .device-list {
+            list-style: none;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .device-item {
+            padding: 1rem;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.03);
+            margin-bottom: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .device-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .device-item.selected {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: var(--primary);
+        }
+
+        .device-info h4 {
+            margin-bottom: 0.25rem;
+        }
+
+        .device-info p {
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
+        .rssi-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        .actions {
+            margin-top: 2rem;
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-dim);
+        }
+
+        .log-panel {
+            margin-top: 2rem;
+            font-family: 'Cascadia Code', 'Courier New', monospace;
+            font-size: 0.8rem;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            height: 150px;
+            overflow-y: auto;
+            color: #10b981;
+        }
+
+        .loader {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 640px) {
+            body {
+                padding: 1rem;
+            }
+
+            h1 {
+                font-size: 2.2rem;
+            }
+
+            .subtitle {
+                font-size: 0.9rem;
+            }
+
+            .status-bar {
+                flex-direction: column;
+                gap: 1rem;
+                padding: 1.5rem;
+                border-radius: 20px;
+            }
+
+            .card {
+                padding: 1.5rem;
+            }
+
+            .card-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+
+            #scanBtn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .actions {
+                flex-direction: column-reverse;
+                gap: 0.75rem;
+            }
+
+            .btn {
+                width: 100%;
+                justify-content: center;
+                padding: 1rem;
+            }
+
+            .device-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.75rem;
+            }
+
+            .rssi-badge {
+                align-self: flex-end;
+            }
+
+            .log-panel {
+                height: 120px;
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>AetherLink</h1>
+            <p class="subtitle">让蓝牙信号触手可及 • 硬件集成中心</p>
+        </header>
+
+        <div class="status-bar">
+            <div class="status-chip">
+                <div id="statusDot" class="dot"></div>
+                <span id="statusText">硬件未连接</span>
+            </div>
+            <button id="connectBtn" class="btn btn-primary">
+                <span>连接 USB 硬件</span>
+            </button>
+        </div>
+
+        <div class="main-grid">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">扫描周边信号</h2>
+                    <button id="scanBtn" class="btn btn-outline" disabled>
+                        <div id="scanLoader" class="loader"></div>
+                        <span>开始扫描</span>
+                    </button>
+                </div>
+
+                <div id="deviceContainer">
+                    <div class="empty-state">
+                        <p>请先连接硬件后开始扫描</p>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button id="resetBtn" class="btn btn-outline" style="color: var(--error);">重置硬件</button>
+                    <button id="deployBtn" class="btn btn-primary" disabled>集成选定信号</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="logPanel" class="log-panel">
+            > AetherLink Console Initialized...
+        </div>
+    </div>
+
+    <script>
+        let port;
+        let reader;
+        let writer;
+        let selectedDevice = null;
+        let devices = [];
+
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const connectBtn = document.getElementById('connectBtn');
+        const scanBtn = document.getElementById('scanBtn');
+        const deployBtn = document.getElementById('deployBtn');
+        const deviceContainer = document.getElementById('deviceContainer');
+        const logPanel = document.getElementById('logPanel');
+        const scanLoader = document.getElementById('scanLoader');
+
+        // Check for Web Serial API support
+        if (!('serial' in navigator)) {
+            statusText.innerText = '浏览器不支持 Web Serial';
+            statusText.style.color = 'var(--error)';
+            connectBtn.disabled = true;
+            connectBtn.style.opacity = '0.5';
+            connectBtn.style.cursor = 'not-allowed';
+
+            setTimeout(() => {
+                log('警告: 当前浏览器不支持 Web Serial API。', 'error');
+                log('提示: 手机端请使用 Chrome 或 Edge 浏览器，并使用 OTG 线连接硬件。', 'info');
+                alert('您的浏览器不支持 Web Serial API。\n\n手机端请尝试：\n1. 使用 Android 设备\n2. 使用 Chrome 浏览器\n3. 确保 USB OTG 功能已开启');
+            }, 500);
+        }
+
+        function log(msg, type = 'info') {
+            const entry = document.createElement('div');
+            entry.textContent = `> [${new Date().toLocaleTimeString()}] ${msg}`;
+            logPanel.appendChild(entry);
+            logPanel.scrollTop = logPanel.scrollHeight;
+        }
+
+        async function connect() {
+            try {
+                port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 115200 });
+
+                statusDot.classList.add('connected');
+                statusText.innerText = '硬件已连接 (USB Type-C)';
+                connectBtn.style.display = 'none';
+                scanBtn.disabled = false;
+
+                log('USB 硬件连接成功');
+                readLoop();
+            } catch (err) {
+                log('连接失败: ' + err, 'error');
+            }
+        }
+
+        async function readLoop() {
+            const textDecoder = new TextDecoder();
+            while (port.readable) {
+                reader = port.readable.getReader();
+                try {
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+                        const text = textDecoder.decode(value);
+                        handleHardwareMessage(text);
+                    }
+                } catch (err) {
+                    log('读取出错: ' + err);
+                } finally {
+                    reader.releaseLock();
+                }
+            }
+        }
+
+        function handleHardwareMessage(text) {
+            const lines = text.split('\n');
+            lines.forEach(line => {
+                if (!line.trim()) return;
+
+                if (line.startsWith('DEVICE:')) {
+                    parseDevice(line.substring(7));
+                } else if (line.startsWith('SYSTEM:')) {
+                    log('硬件反馈: ' + line.substring(7));
+                    if (line.includes('SCAN_END')) {
+                        stopScanUI();
+                    }
+                }
+            });
+        }
+
+        function parseDevice(data) {
+            const [addr, rssi, name, mData] = data.split('|');
+            const existing = devices.find(d => d.addr === addr);
+            if (existing) {
+                existing.rssi = rssi;
+                existing.name = name || 'Unknown';
+            } else {
+                devices.push({ addr, rssi, name: name || 'Unknown', mData });
+            }
+            renderDevices();
+        }
+
+        function renderDevices() {
+            if (devices.length === 0) return;
+
+            let html = '<ul class="device-list">';
+            devices.sort((a, b) => b.rssi - a.rssi).forEach(dev => {
+                const isSelected = selectedDevice && selectedDevice.addr === dev.addr;
+                html += `
+                    <li class="device-item ${isSelected ? 'selected' : ''}" onclick="selectDevice('${dev.addr}')">
+                        <div class="device-info">
+                            <h4>${dev.name}</h4>
+                            <p>${dev.addr}</p>
+                            <p style="font-size: 0.7rem; color: #4ade80;">Data: ${dev.mData || 'N/A'}</p>
+                        </div>
+                        <span class="rssi-badge">${dev.rssi} dBm</span>
+                    </li>
+                `;
+            });
+            html += '</ul>';
+            deviceContainer.innerHTML = html;
+        }
+
+        window.selectDevice = (addr) => {
+            selectedDevice = devices.find(d => d.addr === addr);
+            deployBtn.disabled = false;
+            renderDevices();
+            log('已选择目标信号: ' + selectedDevice.name);
+        };
+
+        async function sendCommand(cmd) {
+            const encoder = new TextEncoder();
+            const writer = port.writable.getWriter();
+            await writer.write(encoder.encode(cmd + '\n'));
+            writer.releaseLock();
+        }
+
+        connectBtn.onclick = connect;
+
+        scanBtn.onclick = () => {
+            devices = [];
+            scanLoader.style.display = 'block';
+            scanBtn.disabled = true;
+            sendCommand('SCAN:10');
+            log('开始 10s 蓝牙扫描...');
+        };
+
+        function stopScanUI() {
+            scanLoader.style.display = 'none';
+            scanBtn.disabled = false;
+        }
+
+        deployBtn.onclick = () => {
+            if (!selectedDevice || !selectedDevice.mData) return;
+
+            const raw = selectedDevice.mData;
+            // iBeacon data starts at index 8 of manufacturer data (after 4C000215)
+            // mData example: 4C000215 FD A5 ED 37 A1 E2 4A FB A3 42 41 50 E4 9E EA D0 00 05 00 58 C5
+            if (raw.startsWith('4C000215') && raw.length >= 50) {
+                const uuid = `${raw.substring(8, 16)}-${raw.substring(16, 20)}-${raw.substring(20, 24)}-${raw.substring(24, 28)}-${raw.substring(28, 40)}`;
+                const major = parseInt(raw.substring(40, 44), 16);
+                const minor = parseInt(raw.substring(44, 48), 16);
+
+                log(`解析 iBeacon: UUID=${uuid}, Maj=${major}, Min=${minor}`);
+                sendCommand(`SAVE:${uuid}|${major}|${minor}`);
+                alert('信号解析成功！硬件正在保存并重启...\n\n重启后，硬件将开始模拟该信号。');
+            } else {
+                alert('该设备不是标准的 iBeacon 信号，暂不支持自动克隆。');
+            }
+        };
+
+        document.getElementById('resetBtn').onclick = () => {
+            if (confirm('确认重置硬件并清除所有集成的信号吗？')) {
+                sendCommand('RESET');
+                log('发出重置指令...');
+            }
+        };
+
+    </script>
+</body>
+
+</html>
